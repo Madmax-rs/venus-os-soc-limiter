@@ -70,8 +70,9 @@ wget -qO- [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main
 ```bash
 wget -qO- [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/uninstall.sh](https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/uninstall.sh) | bash
 ```
+## License
 
----
+This project is licensed under the [MIT License](LICENSE).---
 
 ## Deutsch
 
@@ -139,3 +140,6 @@ wget -qO- [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main
 ```bash
 wget -qO- [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/uninstall.sh](https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/uninstall.sh) | bash
 ```
+## License
+
+This project is licensed under the [MIT License](LICENSE).
