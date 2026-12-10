@@ -82,3 +82,86 @@ dbus -y com.victronenergy.settings /Settings/SoCLimiter/EnableBmsMosfet SetValue
 ```bash
 /data/install.sh --uninstall
 ```
+
+
+# Victron Venus OS – SoC Charge Limiter (GUI v2 & VRM)
+
+A lightweight background service for **Victron Venus OS** (Raspberry Pi & Cerbo GX) that provides a virtual switch with a percentage slider in **GUI v2** and the **VRM Portal**. Once the configured target SoC is reached, charging current is centrally limited to `0 A` via **DVCC** and automatically re-enabled after dropping below the hysteresis threshold (2%).
+
+## Features
+
+* **Seamless GUI v2 & VRM Integration:** Appears as a dimmable switch under *Switch → Batterie* and in the VRM Portal under *Buttons*.
+* **Live Status in Name:** Displays state and target value directly (e.g., `Ladebegrenzung (80 %) · Bereit`, `· Aktiv`, or `· Aus`) and appends `· Limit aktiv (80 %)` to the BMS name in the overview while limiting is active.
+* **DVCC Control:** Sets `MaxChargeCurrent` to `0 A` and automatically restores the previously configured maximum charge current when disabled, turned off, or rebooted.
+* **Update-Safe:** Runs entirely from `/data/` and persists across Venus OS firmware updates.
+* **Optional – Two-Stage BMS MOSFET Shutdown:** If the BMS supports the D-Bus path `/Io/ForceChargingOff` (or has it enabled via the optional JK BMS patch script), the service additionally blocks the charge MOSFET in the BMS **5 seconds after the DVCC stop**. This halts external charging sources without a data connection to the GX device (such as 230V AC chargers or non-networked DC-DC chargers) while keeping the discharge path active for loads.
+
+---
+
+## Prerequisites
+
+1. **Venus OS** (tested with GUI v2).
+2. **DVCC must be enabled:** In GUI v2, go to *Settings → DVCC → DVCC* and set it to **On**.
+3. A BMS or battery monitor (e.g., SmartShunt or `dbus-serialbattery`) reporting the SoC to Venus OS.
+
+---
+
+## Installation
+
+Connect to your Venus OS device via SSH and run the following commands:
+
+```bash
+cd /data
+wget -O soc_limiter.py [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/soc_limiter.py](https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/soc_limiter.py)
+wget -O install.sh [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/install.sh](https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/install.sh)
+chmod +x install.sh
+./install.sh
+```
+
+After installation, the **SoC Ladebegrenzung** device immediately appears on the Switch page under **Batterie**.
+
+---
+
+## Optional: BMS Charge MOSFET Shutdown (incl. JK-BMS Patch)
+
+By default, `soc_limiter.py` throttles all Victron chargers connected via VE.Direct / VE.Can / VE.Bus (such as MPPT solar charge controllers) through DVCC. **External chargers without a data cable** (e.g., 230V mains chargers or standalone DC-DC boosters) continue charging because they do not receive the DVCC signal.
+
+To stop these charging sources as well, the **charge MOSFET inside the BMS** can be switched additionally (discharging remains active):
+
+* **Stage 1 (immediately at target SoC):** DVCC sets `MaxChargeCurrent = 0 A` (MPPT ramps down load-free).
+* **Stage 2 (5 seconds delayed):** `/Io/ForceChargingOff` is set to `1` – the BMS blocks the charge path.
+* **Re-enabling:** First `/Io/ForceChargingOff` is reset to `0` (reconnecting the battery as a buffer on the DC bus), followed by restoring `MaxChargeCurrent`.
+
+> **Important Hardware Note:** Opening the charge MOSFET while a 230V charger or high-power DC-DC booster is delivering full current causes a load dump on the DC bus until the charger shuts down on its own. Test this behavior while monitoring system voltage before relying on it in continuous operation.
+
+### Enabling for JK BMS (`dbus-serialbattery` v2.0)
+
+In `dbus-serialbattery` (tested with `2.0.20250729` and JK BMS B2A8S20P / `0x4E 0x57` protocol), the D-Bus path `/Io/ForceChargingOff` is not wired up for JK BMS by default. The optional patch script enables this switch in the JK BMS driver:
+
+```bash
+wget -O /data/patch_jkbms_mosfet.py [https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/optional/patch_jkbms_mosfet.py](https://raw.githubusercontent.com/Madmax-rs/venus-os-soc-limiter/main/optional/patch_jkbms_mosfet.py)
+python3 /data/patch_jkbms_mosfet.py
+```
+
+1. The script automatically creates a backup (`jkbms.py.bak`), adds the serial write command (`Register 0xAB`) to `bms/jkbms.py`, and restarts `dbus-serialbattery`.
+2. A new toggle to force charging off (`/Io/ForceChargingOff`) then appears in the **JK BMS settings** in Venus OS.
+3. `soc_limiter.py` detects this switch automatically and uses it immediately with no further configuration.
+
+**Revert the patch:**
+```bash
+python3 /data/patch_jkbms_mosfet.py --revert
+```
+
+**Disable MOSFET control in the SoC Limiter (use DVCC only):**
+```bash
+dbus -y com.victronenergy.settings /Settings/SoCLimiter/EnableBmsMosfet SetValue 0
+```
+*(Set to `1` to re-enable automatic MOSFET control. Note: After updating `dbus-serialbattery`, re-run the driver patch if needed.)*
+
+---
+
+## Uninstallation
+
+```bash
+/data/install.sh --uninstall
+```
