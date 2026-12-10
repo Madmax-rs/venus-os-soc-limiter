@@ -2,9 +2,10 @@
 
 [English](#english) | [Deutsch](#deutsch)
 
-![Venus OS GUI v2 SoC Limiter](images/gui-v2-switches.png)
+<p align="left">
+  <img src="images/gui-v2-switches.png" alt="Venus OS GUI v2 SoC Limiter" width="60%">
+</p>
 
----
 
 ## English
 
